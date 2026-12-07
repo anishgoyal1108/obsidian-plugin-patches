@@ -25,13 +25,13 @@ Linked attachments open in the ZotFlow reader on iOS and Android (ZotFlow resolv
 
 The file is looked up inside the vault, so this helps when your linked PDFs live in the vault. The edits are in `zotflow-linked-mobile.json`; the long comment at the top of the `.py` file explains each one.
 
-Upstream: <!-- issue link -->
+Upstream: [zotflow#141](https://github.com/duanxianpi/zotflow/issues/141), [#142](https://github.com/duanxianpi/zotflow/issues/142), [#143](https://github.com/duanxianpi/zotflow/issues/143)
 
 ### Day Planner 0.35.x: `day-planner-hover.py`
 
 Hovering a calendar event on the timeline shows its time, location and description (Day Planner reads the location and description from the calendar and only draws the title). Clock entries get a tooltip with their time as well.
 
-Upstream: <!-- issue link -->
+Upstream: [obsidian-day-planner#692](https://github.com/ivan-lednev/obsidian-day-planner/issues/692#issuecomment-7474416278)
 
 ## What you need
 
