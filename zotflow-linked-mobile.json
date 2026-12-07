@@ -1,0 +1,40 @@
+{
+ "_comment": "Patch for ZotFlow's built main.js. (1) Linked PDFs open on iOS/Android by reading them from the vault. (2) A vault whose keychain has no Zotero API key adopts the single key ZotFlow already verified on this device (its local database is shared by all vaults on a device; the keychain is per vault). (3) When the reader cannot open (no key, or the paper is not in ZotFlow's library on this device), it says so with a button instead of staying blank. Used by zotflow-linked-mobile.py (desktop) and install.js (on the device). Regexes must be valid in both Python re and JavaScript; replacements use $1, $2; `done` is text that is present once an edit has been applied.",
+ "plugin": "zotflow",
+ "label": "ZotFlow reader patch (linked PDFs, API key)",
+ "marker": "/*zf-linked-mobile-5*/",
+ "helperPattern": "/\\*zf-linked-mobile-\\d+\\*/[^\\n]*\\n",
+ "helper": "/*zf-linked-mobile-5*/globalThis.__zfLinkedMobile={join(s){return s.filter(x=>x!=null&&x!==\"\").join(\"/\").replace(/\\\\/g,\"/\").replace(/\\/{2,}/g,\"/\")},async find(app,abs){const a=app.vault.adapter,parts=String(abs).replace(/\\\\/g,\"/\").split(\"/\").filter(Boolean);for(let i=0;i<parts.length;i++){const p=parts.slice(i).join(\"/\");try{if(await a.exists(p)){const st=await a.stat(p);if(st&&st.type===\"file\")return p}}catch(e){}}const name=parts[parts.length-1],hit=app.vault.getFiles().find(f=>f.name===name);if(hit)return hit.path;throw new Error(\"Linked file is not in this vault on this device: \"+parts.slice(-2).join(\"/\")+\". Let Obsidian Sync finish, and check that PDFs and the papers folder are not excluded in Sync on this device.\")},async read(app,abs){return app.vault.adapter.readBinary(await this.find(app,abs))},async stat(app,abs){const st=await app.vault.adapter.stat(await this.find(app,abs));return{mtime:st.mtime,size:st.size}},async _adopt(p){if(p.settings.zoteroapikey||!indexedDB.databases)return false;if(!(await indexedDB.databases()).some(d=>d.name===\"zotflow-dev\"))return false;const db=await new Promise((res,rej)=>{const q=indexedDB.open(\"zotflow-dev\");q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);q.onblocked=()=>rej(new Error(\"blocked\"))});db.onversionchange=()=>db.close();let ks=[];try{if(db.objectStoreNames.contains(\"keys\"))ks=await new Promise((res,rej)=>{const q=db.transaction(\"keys\").objectStore(\"keys\").getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}finally{db.close()}if(ks.length===1&&typeof ks[0].key===\"string\"&&ks[0].key){p.settings.zoteroapikey=ks[0].key;p.app.secretStorage.setSecret(\"zoteroapikey\",ks[0].key);console.log(\"[ZotFlow patch] this vault had no Zotero API key; adopted the one ZotFlow verified on this device\");return true}return false},async adoptKey(p){try{await this._adopt(p)}catch(e){console.warn(\"[ZotFlow patch] key adoption skipped\",e)}},explain(view,e){try{const m=String(e&&e.message||e),app=view.app,zf=app.plugins.plugins.zotflow,key=zf&&zf.settings&&zf.settings.zoteroapikey;let why=\"ZotFlow could not open this attachment.\",fix=\"\",btn=null,detail=m;if(/^Key .*doesn't exist/.test(m)){why=key?\"The Zotero API key in this vault has not been verified on this device.\":\"ZotFlow has no Zotero API key in this vault on this device.\";fix=\"Open ZotFlow's settings, paste the key if it is empty, tap Verify, then sync the library once.\";btn=[\"Open ZotFlow settings\",()=>{app.setting.open();app.setting.openTabById(\"zotflow\")}];detail=\"\"}else if(/doesn't exist or is not an attachment/.test(m)){why=\"This paper is not in ZotFlow's library on this device yet.\";fix=\"ZotFlow keeps its own copy of the Zotero library on each device and does not sync by itself. Sync it, wait for it to finish, then tap the link again.\";btn=[\"Sync Zotero library now\",()=>app.commands.executeCommandById(\"zotflow:sync-all-libraries\")]}const el=view.contentEl;el.empty();const box=el.createDiv();box.style.cssText=\"padding:24px;max-width:36em;margin:0 auto;line-height:1.5\";box.createEl(\"h4\",{text:why});if(fix)box.createEl(\"p\",{text:fix});if(btn){const b=box.createEl(\"button\",{text:btn[0],cls:\"mod-cta\"});b.addEventListener(\"click\",btn[1])}if(detail){const d=box.createEl(\"p\",{text:detail});d.style.cssText=\"opacity:.6;font-size:.85em;margin-top:1.5em\"}}catch(_){}}};\n",
+ "edits": [
+  {
+   "name": "readExternalBinaryFile",
+   "find": "async readExternalBinaryFile\\((\\w+)\\)\\{if\\(!(\\w+)\\.Platform\\.isDesktop\\)throw new Error\\(`Cannot read a file outside the vault on mobile: \\$\\{\\w+\\}`\\);",
+   "replace": "async readExternalBinaryFile($1){if(!$2.Platform.isDesktop)return globalThis.__zfLinkedMobile.read(this.app,$1);",
+   "done": ".Platform.isDesktop)return globalThis.__zfLinkedMobile.read(this.app,"
+  },
+  {
+   "name": "statExternalFile",
+   "find": "async statExternalFile\\((\\w+)\\)\\{if\\(!(\\w+)\\.Platform\\.isDesktop\\)throw new Error\\(`Cannot stat a file outside the vault on mobile: \\$\\{\\w+\\}`\\);",
+   "replace": "async statExternalFile($1){if(!$2.Platform.isDesktop)return globalThis.__zfLinkedMobile.stat(this.app,$1);",
+   "done": ".Platform.isDesktop)return globalThis.__zfLinkedMobile.stat(this.app,"
+  },
+  {
+   "name": "joinPath",
+   "find": "async joinPath\\(\\.\\.\\.(\\w+)\\)\\{if\\(!(\\w+)\\.Platform\\.isDesktop\\)throw new Error\\(\"Cannot resolve an OS path on mobile\"\\);",
+   "replace": "async joinPath(...$1){if(!$2.Platform.isDesktop)return globalThis.__zfLinkedMobile.join($1);",
+   "done": ".Platform.isDesktop)return globalThis.__zfLinkedMobile.join("
+  },
+  {
+   "name": "loadSettings",
+   "find": "(\\w+)\\(this\\.settings,this\\.app\\.secretStorage\\)\\}async onExternalSettingsChange\\(\\)",
+   "replace": "$1(this.settings,this.app.secretStorage);await globalThis.__zfLinkedMobile.adoptKey(this)}async onExternalSettingsChange()",
+   "done": ";await globalThis.__zfLinkedMobile.adoptKey(this)}async onExternalSettingsChange()"
+  },
+  {
+   "name": "readerSetState",
+   "find": "await super\\.setState\\((\\w+),(\\w+)\\)\\}finally\\{(\\w+)\\.get\\((\\w+)\\)===this\\.leaf&&\\3\\.delete\\(\\4\\)\\}\\}readerKey\\(",
+   "replace": "await super.setState($1,$2)}catch(e){globalThis.__zfLinkedMobile.explain(this,e);throw e}finally{$3.get($4)===this.leaf&&$3.delete($4)}}readerKey(",
+   "done": "}catch(e){globalThis.__zfLinkedMobile.explain(this,e);throw e}finally{"
+  }
+ ]
+}
